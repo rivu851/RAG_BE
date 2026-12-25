@@ -1,0 +1,13 @@
+node_modules/
+.env
+.env.*
+!.env.example
+coverage/
+*.log
+logs/
+dist/
+.DS_Store
+.idea/
+.vscode/
+.nyc_output/
+tmp/
