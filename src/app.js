@@ -96,7 +96,7 @@ export function createApp({ config, logger, checks = {} }) {
 
   // 6. internal AI callbacks (exact AI-contract paths, token-authenticated) and the public versioned API
   app.use(createInternalRoutes(config));
-  app.use('/api/v1', createApiRouter({ healthController }));
+  app.use('/api/v1', createApiRouter({ config, healthController }));
 
   mountSwagger(app, config);
 

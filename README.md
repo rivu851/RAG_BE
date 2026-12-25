@@ -1,8 +1,8 @@
-# RAGBOT_BE — backend (Phase 1: foundation)
+# RAGBOT_BE — backend (Phase 2 in progress: identity and tenancy)
 
 Express 5 · ES Modules · MongoDB (Mongoose) · Redis/BullMQ · AWS SDK v3 (S3) · Zod · Pino · Jest/Supertest. Node ≥ 24.
 
-This is the **control plane / API gateway** for RAGBOT. AI work is delegated to [RAG_AI](https://github.com/rivu851/RAG_AI) (pinned contract: commit `e7af266`). Phase 1 contains infrastructure only — **no** registration/login, CRUD, ingestion, chat, agents, approvals, widgets or billing yet.
+This is the **control plane / API gateway** for RAGBOT. AI work is delegated to [RAG_AI](https://github.com/rivu851/RAG_AI) (pinned contract: commit `f585ade`). Built: accounts, workspaces, members and roles, assistants, knowledge bases, and the three AI callbacks needed to publish knowledge and check entitlements. **Not built yet:** knowledge sources/ingestion, chat, agents, approvals, widgets or billing.
 
 ## Quick start
 
@@ -27,12 +27,21 @@ Development runs without MongoDB/Redis/AI; `/health/ready` then returns **503** 
 | `check:config` | validate env |
 | `check:ai` | probe the AI service (read-only) |
 | `openapi:export` | write `docs/openapi.json` |
+| `db:indexes` | create the required indexes (**run once on every production deployment**) |
+| `workspace:mode` | `-- <workspaceId> <RAG_ONLY\|AGENTIC_RAG>`: grant or remove the agent entitlement |
+
+The account, tenancy and callback tests need a real MongoDB and are skipped without it: `TEST_MONGODB_URI=mongodb://127.0.0.1:27017 npm test` (a throwaway database is created and dropped).
 
 Live tests (`tests/integration/live`) are skipped unless `RUN_LIVE_TESTS=1` and the service variables are set.
 
-## Endpoints (Phase 1)
+## Endpoints
 
-`GET /health`, `/health/live`, `/health/ready`, `/api/v1/health`; Swagger UI at `/api/docs` and `/api/openapi.json` (development only by default). AI callbacks under `/internal/ai/*` exist but answer **501** after authentication.
+* Health: `GET /health`, `/health/live`, `/health/ready`, `/api/v1/health`.
+* Accounts: `POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/me`. The access token is returned in the body (`Authorization: Bearer`); the refresh token is an httpOnly, `SameSite=Strict` cookie that rotates on every use.
+* Workspaces: `GET|POST /api/v1/workspaces`, `GET|PATCH /api/v1/workspaces/{workspaceId}`, and under it `members`, `assistants`, `knowledge-bases`. The workspace in the path is checked against the caller's membership; someone else's answers 404.
+* AI callbacks under `/internal/ai/*`: `entitlements`, `active-version` and `knowledge-published` work; the rest answer **501** after authentication.
+
+Full list: Swagger UI at `/api/docs` and `/api/openapi.json` (development only by default), or `docs/openapi.json`.
 
 ## Environment
 
@@ -48,4 +57,4 @@ See `.env.example` (all variables documented). Production requires: `MONGODB_URI
 
 ## Security notes
 
-Constant-time internal-token check with no dev bypass; no secrets in logs/health/errors; tenant-scoped repositories; private tenant-prefixed storage keys; fail-closed auth scaffolds. Do not expose `/internal/*` publicly.
+Constant-time internal-token check with no dev bypass; no secrets in logs/health/errors; tenant-scoped repositories; private tenant-prefixed storage keys; bcrypt password hashes; rotating refresh tokens with reuse detection; fail-closed scaffolds for what is not built. Authenticated AI callbacks are exempt from the global rate limit. Do not expose `/internal/*` publicly.

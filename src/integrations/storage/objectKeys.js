@@ -61,12 +61,11 @@ export function assertTenantKey(key, workspaceId) {
 
 export const tenantPrefix = (workspaceId) => `${KEY_ROOT}/${idToString(workspaceId)}/`;
 
+// Only what the AI service can parse (pdf, docx, txt, md).
 const ALLOWED_TYPES = Object.freeze({
   'application/pdf': ['.pdf'],
   'text/plain': ['.txt'],
   'text/markdown': ['.md', '.markdown'],
-  'text/csv': ['.csv'],
-  'text/html': ['.html', '.htm'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['.docx'],
 });
 export const ALLOWED_CONTENT_TYPES = Object.freeze(Object.keys(ALLOWED_TYPES));

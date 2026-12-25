@@ -1,7 +1,42 @@
 import { Router } from 'express';
+import { workspaceController } from '../controllers/workspace.controller.js';
+import { authenticate } from '../middleware/auth.middleware.js';
+import { resolveTenant } from '../middleware/tenant.middleware.js';
+import { requirePermission } from '../middleware/role.middleware.js';
+import { validate } from '../middleware/validation.middleware.js';
+import { workspaceSchemas } from '../validators/workspace.validator.js';
+import { PERMISSIONS } from '../constants/permissions.js';
+import { assistantRouter } from './assistant.routes.js';
+import { knowledgeRouter } from './knowledge.routes.js';
 
-// PHASE 1 SCAFFOLD — Workspace and membership management.
-// This router is intentionally empty and NOT mounted by routes/index.js, so no unfinished endpoint is reachable.
-// Phase 2 will add: authenticate() -> resolveTenant() -> requireRole()/requirePermission() -> validate() -> controller.
-export const workspaceRouter = Router();
-export default workspaceRouter;
+export function createWorkspaceRouter(config) {
+  const router = Router();
+  router.use(authenticate(config));
+  router.post('/', validate({ body: workspaceSchemas.create }), workspaceController.create);
+  router.get('/', workspaceController.list);
+
+  // everything below belongs to one workspace the signed-in user is a member of
+  const scoped = Router({ mergeParams: true });
+  const manage = requirePermission(PERMISSIONS.WORKSPACE_MANAGE);
+  scoped.get('/', workspaceController.get);
+  scoped.patch('/', manage, validate({ body: workspaceSchemas.update }), workspaceController.update);
+  scoped.get('/members', manage, workspaceController.listMembers);
+  scoped.post(
+    '/members',
+    manage,
+    validate({ body: workspaceSchemas.addMember }),
+    workspaceController.addMember,
+  );
+  scoped.patch(
+    '/members/:userId',
+    manage,
+    validate({ body: workspaceSchemas.updateMember }),
+    workspaceController.updateMember,
+  );
+  scoped.delete('/members/:userId', manage, workspaceController.removeMember);
+  scoped.use('/assistants', assistantRouter);
+  scoped.use('/knowledge-bases', knowledgeRouter);
+
+  router.use('/:workspaceId', resolveTenant(), scoped);
+  return router;
+}

@@ -1,4 +1,4 @@
-# Architecture (Phase 1 foundation)
+# Architecture
 
 The Node.js backend is the **control plane and API gateway** of RAGBOT: it owns identity, tenancy, billing/entitlements, configuration, conversations and approvals, and delegates all AI work (RAG, ingestion, Agent Factory, LangGraph runtime) to the separate **RAG_AI** service over authenticated HTTP. It does **not** re-implement RAG or LangGraph.
 
@@ -19,9 +19,9 @@ Browser (Next.js) ──HTTPS /api/v1──▶ Backend (Express) ──/internal
 * Request pipeline: request-id → pino-http → Helmet → CORS allowlist → health → rate limit → body limits → Mongo-injection guard → routes → 404 → central error handler.
 * Responses: `{success, message, data, requestId}` / `{success:false, message, error:{code}, requestId}`; SSE relays the AI's native event format.
 * Tenancy: `TenantContext` (branded, frozen, server-created) → `TenantRepository`. Global collections use `GlobalRepository`.
-* Fail-closed scaffolds: auth/tenant/role/plan/domain middleware return 501 until Phase 2; unfinished routers are not mounted.
+* Fail-closed scaffolds: plan/domain/platform-admin middleware return 501 until built; unfinished routers are not mounted.
 * Config: Zod-validated env; production refuses to start on missing/weak config; dev tolerates missing services and readiness reports them (`up|down|not_configured`, required ones → 503).
 
-## Known Phase 1 limitations
+## Known limitations
 
-In-memory rate-limit store (per replica); no auth/RBAC; models are scaffolds; internal callbacks answer 501; secrets provider and billing are placeholders; Docker artifacts unverified; no live-service verification.
+In-memory rate-limit store (per replica); no email verification or password reset; no billing (the agent entitlement is granted by an operator); models other than users, workspaces, memberships, assistants and knowledge bases are scaffolds; seven internal callbacks still answer 501; secrets provider and billing are placeholders; Docker artifacts unverified; no live-service verification.

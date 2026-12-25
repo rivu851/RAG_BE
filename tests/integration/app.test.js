@@ -38,14 +38,7 @@ describe('app startup & envelopes', () => {
 
   test('business routers are not mounted (unfinished endpoints are unreachable)', async () => {
     const app = mkApp();
-    for (const p of [
-      '/api/v1/auth/login',
-      '/api/v1/workspaces',
-      '/api/v1/assistants',
-      '/api/v1/knowledge',
-      '/api/v1/agents',
-      '/api/v1/widgets',
-    ])
+    for (const p of ['/api/v1/assistants', '/api/v1/knowledge', '/api/v1/agents', '/api/v1/widgets'])
       expect((await request(app).get(p)).status).toBe(404);
   });
 
@@ -282,7 +275,9 @@ describe('internal AI callbacks', () => {
     }
   });
 
-  test.each(CALLBACKS)('$method $path with valid credentials is 501 (no fake success)', async (cb) => {
+  const IMPLEMENTED = ['entitlements', 'activeVersion', 'knowledgePublished']; // covered in phase2.test.js
+  const pending = CALLBACKS.filter((c) => !IMPLEMENTED.includes(c.key));
+  test.each(pending)('$method $path with valid credentials is 501 (no fake success)', async (cb) => {
     const headers = { ...TOKEN, ...(cb.tenantHeaders ? TENANT : {}) };
     const res = await request(mkApp())[cb.method.toLowerCase()](concretePath(cb.path)).set(headers).send({});
     expect(res.status).toBe(501);
@@ -325,19 +320,12 @@ describe('internal AI callbacks', () => {
 });
 
 describe('fail-closed middleware scaffolds', () => {
-  test('auth / tenant / role / plan / domain never call next() successfully', async () => {
-    const { authenticate } = await import('../../src/middleware/auth.middleware.js');
-    const { resolveTenant } = await import('../../src/middleware/tenant.middleware.js');
-    const { requireRole, requirePermission, requirePlatformAdmin } =
-      await import('../../src/middleware/role.middleware.js');
+  test('platform-admin / plan / domain never call next() successfully', async () => {
+    const { requirePlatformAdmin } = await import('../../src/middleware/role.middleware.js');
     const { requirePlanFeature, requireProductMode } =
       await import('../../src/middleware/plan.middleware.js');
     const { requireWidgetDomain } = await import('../../src/middleware/domain.middleware.js');
     for (const mw of [
-      authenticate(),
-      resolveTenant(),
-      requireRole('OWNER'),
-      requirePermission('x'),
       requirePlatformAdmin(),
       requirePlanFeature('x'),
       requireProductMode('RAG_ONLY'),
@@ -355,10 +343,24 @@ describe('fail-closed middleware scaffolds', () => {
   });
 });
 
+test('role checks fail closed without a resolved tenant', async () => {
+  const { requireRole, requirePermission } = await import('../../src/middleware/role.middleware.js');
+  for (const mw of [requireRole('OWNER'), requirePermission('x')]) {
+    let arg;
+    mw({}, {}, (e) => {
+      arg = e;
+    });
+    expect(arg?.statusCode).toBe(500);
+  }
+});
+
 test('swagger UI is on in development and off in production by default', async () => {
   const dev = await request(mkApp({ NODE_ENV: 'development' })).get('/api/openapi.json');
   expect(dev.status).toBe(200);
-  expect(Object.keys(dev.body.paths)).toEqual(['/health', '/health/live', '/health/ready', '/api/v1/health']);
+  expect(Object.keys(dev.body.paths)).toEqual(
+    expect.arrayContaining(['/health/ready', '/api/v1/auth/login', '/api/v1/workspaces']),
+  );
+  expect(Object.keys(dev.body.paths).some((p) => p.startsWith('/internal'))).toBe(false);
   const off = await request(mkApp({ SWAGGER_ENABLED: 'false' })).get('/api/openapi.json');
   expect(off.status).toBe(404);
 });

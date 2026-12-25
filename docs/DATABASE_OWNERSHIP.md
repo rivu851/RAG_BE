@@ -33,4 +33,4 @@ The backend reads AI state **only through the AI HTTP API** (e.g. `GET /internal
 
 * Tenant-owned collections are accessed only through `TenantRepository`, built from a branded `TenantContext` created by server-side code (Phase 2: from the authenticated membership).
 * Filters can never override `workspaceId`; supplied `workspaceId` keys are rejected; updates cannot change `workspaceId`/`_id`; aggregations get the tenant `$match` as stage 0 and may not use `$lookup`/`$unionWith`/`$out`/`$merge`/`$function`.
-* **Phase 1 status:** models are minimal scaffolds (collection name + `workspaceId`); full schemas and indexes are Phase 2.
+* **Status:** `users`, `workspaces`, `memberships`, `assistants` and `knowledge_bases` have full schemas and indexes (`npm run db:indexes` in production); the other models are still scaffolds (collection name + `workspaceId`).

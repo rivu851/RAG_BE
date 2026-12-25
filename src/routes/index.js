@@ -1,12 +1,16 @@
 import { Router } from 'express';
 import { createHealthRoutes } from './health.routes.js';
+import { createAuthRouter } from './auth.routes.js';
+import { createWorkspaceRouter } from './workspace.routes.js';
 
 /**
- * Phase 1 mounts ONLY health. The business routers (auth, workspace, assistant, …) exist as empty scaffolds and are
- * deliberately not mounted, so unfinished functionality is unreachable (404) rather than half-working.
+ * The other business routers are still empty scaffolds and are deliberately not mounted, so unfinished functionality is
+ * unreachable (404) rather than half-working.
  */
-export function createApiRouter({ healthController }) {
+export function createApiRouter({ config, healthController }) {
   const api = Router();
   api.use('/health', createHealthRoutes(healthController));
+  api.use('/auth', createAuthRouter(config));
+  api.use('/workspaces', createWorkspaceRouter(config));
   return api;
 }

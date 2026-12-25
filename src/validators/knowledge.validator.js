@@ -1,3 +1,11 @@
-// PHASE 1 SCAFFOLD — Zod request schemas for the knowledge module (use .strict(); validate() puts parsed data on req.validated).
-// Schemas are added together with the Phase 2 endpoints; none is wired to a route yet.
-export const knowledgeSchemas = Object.freeze({});
+import { z } from 'zod';
+
+const name = z.string().trim().min(1).max(100);
+const description = z.string().trim().max(1000);
+
+export const knowledgeSchemas = Object.freeze({
+  create: z.strictObject({ name, description: description.optional() }),
+  update: z
+    .strictObject({ name: name.optional(), description: description.optional() })
+    .refine((v) => Object.keys(v).length > 0, 'Nothing to change'),
+});
