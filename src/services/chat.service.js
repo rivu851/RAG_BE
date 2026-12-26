@@ -1,0 +1,129 @@
+import { ConversationRepository, MessageRepository } from '../repositories/conversation.repository.js';
+import { loadAssistant } from './assistantContext.js';
+import { isValidObjectId } from '../utils/ids.js';
+import { ApiError } from '../utils/ApiError.js';
+import { AiContractError } from '../integrations/ai/ai.errors.js';
+
+// limits of the AI service's history field
+const HISTORY_TURNS = 10;
+const HISTORY_CHARS = 4000;
+
+const messageView = (m) => ({
+  id: String(m._id),
+  role: m.role,
+  content: m.content,
+  status: m.status,
+  citations: m.citations,
+  createdAt: m.createdAt,
+});
+const conversationView = (c) => ({
+  id: String(c._id),
+  title: c.title,
+  userId: String(c.userId),
+  updatedAt: c.updatedAt,
+});
+
+/** What the dashboard gets from an AI answer (latency, token and model details stay on the server). */
+const answerView = ({ answer, status, citations, confidence }) => ({ answer, status, citations, confidence });
+
+export function createChatService({ ai }) {
+  async function findConversation(tenant, assistantId, id) {
+    const found = isValidObjectId(id) ? await new ConversationRepository(tenant).findById(id) : null;
+    if (!found || String(found.assistantId) !== String(assistantId))
+      throw ApiError.notFound('Conversation not found');
+    return found;
+  }
+
+  async function prepare(tenant, assistantId, { message, conversationId }) {
+    const { assistant, aiTenant } = await loadAssistant(tenant, assistantId, { requireActive: true });
+    let conversation = null;
+    let history = [];
+    if (conversationId) {
+      conversation = await findConversation(tenant, assistant._id, conversationId);
+      // members may read each other's test conversations, but only write in their own
+      if (String(conversation.userId) !== String(tenant.userId)) throw ApiError.forbidden();
+      const recent = await new MessageRepository(tenant).find(
+        { conversationId: conversation._id },
+        { sort: { _id: -1 }, limit: HISTORY_TURNS },
+      );
+      history = recent.reverse().map((m) => ({ role: m.role, content: m.content.slice(0, HISTORY_CHARS) }));
+    }
+    return { assistant, aiTenant, conversation, message, body: { question: message, history } };
+  }
+
+  /** Both turns are saved only once there is an answer, so a failed request leaves no half conversation. */
+  async function save(tenant, { assistant, conversation, message }, result) {
+    const conversations = new ConversationRepository(tenant);
+    const id =
+      conversation?._id ??
+      (
+        await conversations.create({
+          assistantId: assistant._id,
+          userId: tenant.userId,
+          title: message.slice(0, 80),
+        })
+      )._id;
+    const messages = new MessageRepository(tenant);
+    await messages.create({ conversationId: id, role: 'user', content: message });
+    const reply = await messages.create({
+      conversationId: id,
+      role: 'assistant',
+      content: result.answer,
+      status: result.status,
+      citations: result.citations,
+      knowledgeVersion: result.knowledgeVersion,
+    });
+    if (conversation) await conversations.updateById(id, { updatedAt: new Date() });
+    return { conversationId: String(id), messageId: String(reply._id) };
+  }
+
+  return Object.freeze({
+    async send(tenant, assistantId, input, { requestId, signal } = {}) {
+      const turn = await prepare(tenant, assistantId, input);
+      const { data } = await ai
+        .client()
+        .request('ragQuery', { tenant: turn.aiTenant, body: turn.body, requestId, signal });
+      return { ...answerView(data), ...(await save(tenant, turn, data)) };
+    },
+
+    /** Resolves once the AI accepted the question; the events relay its stream and save the final answer. */
+    async stream(tenant, assistantId, input, { requestId, signal } = {}) {
+      const turn = await prepare(tenant, assistantId, input);
+      const { events } = await ai
+        .client()
+        .stream('ragQueryStream', { tenant: turn.aiTenant, body: turn.body, requestId, signal });
+      async function* relay() {
+        for await (const ev of events) {
+          if (ev.event !== 'final') {
+            yield ev;
+            continue;
+          }
+          if (typeof ev.data?.answer !== 'string') throw new AiContractError();
+          yield { event: 'final', data: { ...answerView(ev.data), ...(await save(tenant, turn, ev.data)) } };
+        }
+      }
+      return relay();
+    },
+
+    async list(tenant, assistantId, page) {
+      const { assistant } = await loadAssistant(tenant, assistantId);
+      const repo = new ConversationRepository(tenant);
+      const filter = { assistantId: assistant._id };
+      const [items, total] = await Promise.all([
+        repo.find(filter, { ...page, sort: { updatedAt: -1 } }),
+        repo.count(filter),
+      ]);
+      return { items: items.map(conversationView), total };
+    },
+
+    async messages(tenant, assistantId, id) {
+      const { assistant } = await loadAssistant(tenant, assistantId);
+      const conversation = await findConversation(tenant, assistant._id, id);
+      const items = await new MessageRepository(tenant).find(
+        { conversationId: conversation._id },
+        { sort: { _id: -1 }, limit: 200 },
+      );
+      return { ...conversationView(conversation), messages: items.reverse().map(messageView) };
+    },
+  });
+}

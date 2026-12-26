@@ -1,3 +1,10 @@
-// PHASE 1 SCAFFOLD — Zod request schemas for the conversation module (use .strict(); validate() puts parsed data on req.validated).
-// Schemas are added together with the Phase 2 endpoints; none is wired to a route yet.
-export const conversationSchemas = Object.freeze({});
+import { z } from 'zod';
+import { objectIdSchema } from './common.js';
+
+export const conversationSchemas = Object.freeze({
+  // 2000 is the AI service's question limit
+  send: z.strictObject({
+    message: z.string().trim().min(1).max(2000),
+    conversationId: objectIdSchema.optional(),
+  }),
+});

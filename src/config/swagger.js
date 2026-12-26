@@ -4,6 +4,8 @@ import { authSchemas } from '../validators/auth.validator.js';
 import { workspaceSchemas } from '../validators/workspace.validator.js';
 import { assistantSchemas } from '../validators/assistant.validator.js';
 import { knowledgeSchemas } from '../validators/knowledge.validator.js';
+import { knowledgeSourceSchemas } from '../validators/knowledgeSource.validator.js';
+import { conversationSchemas } from '../validators/conversation.validator.js';
 
 const envelope = (dataSchema) => ({
   type: 'object',
@@ -61,6 +63,7 @@ export function buildOpenApiSpec(config) {
     };
   };
   const W = '/api/v1/workspaces/{workspaceId}';
+  const A = `${W}/assistants/{assistantId}`;
   const business = {};
   for (const row of [
     ['post', '/api/v1/auth/register', 'Create an account', authSchemas.register, 201],
@@ -84,6 +87,20 @@ export function buildOpenApiSpec(config) {
     ['post', `${W}/knowledge-bases`, 'Create a knowledge base', knowledgeSchemas.create, 201],
     ['get', `${W}/knowledge-bases/{id}`, 'One knowledge base'],
     ['patch', `${W}/knowledge-bases/{id}`, 'Rename a knowledge base', knowledgeSchemas.update],
+    ['get', `${A}/sources`, 'Knowledge sources'],
+    ['post', `${A}/sources`, 'Add text, a web page or a file', knowledgeSourceSchemas.create, 201],
+    ['get', `${A}/sources/{id}`, 'One source and its processing status'],
+    ['post', `${A}/sources/{id}/sync`, 'Process an uploaded file, retry or re-index', undefined, 202],
+    ['delete', `${A}/sources/{id}`, 'Delete a source and its indexed content'],
+    ['get', `${A}/conversations`, 'Test conversations'],
+    ['get', `${A}/conversations/{id}/messages`, 'Messages of one conversation'],
+    ['post', `${A}/conversations/messages`, 'Ask the assistant', conversationSchemas.send],
+    [
+      'post',
+      `${A}/conversations/messages/stream`,
+      'Ask and stream the answer (SSE)',
+      conversationSchemas.send,
+    ],
   ])
     op(row, business);
   return {
@@ -92,7 +109,7 @@ export function buildOpenApiSpec(config) {
       title: `${config.appName} API`,
       version: '0.1.0',
       description:
-        'RAGBOT backend (control plane / API gateway): health, accounts, workspaces, members, assistants and knowledge bases. Public API prefix: /api/v1.',
+        'RAGBOT backend (control plane / API gateway): health, accounts, workspaces, members, assistants, knowledge bases, knowledge sources and test chat. Public API prefix: /api/v1.',
     },
     servers: [{ url: '/' }],
     tags: [{ name: 'Health' }, { name: 'Auth' }, { name: 'Workspaces' }],

@@ -7,10 +7,10 @@ import { createWorkspaceRouter } from './workspace.routes.js';
  * The other business routers are still empty scaffolds and are deliberately not mounted, so unfinished functionality is
  * unreachable (404) rather than half-working.
  */
-export function createApiRouter({ config, healthController }) {
+export function createApiRouter({ config, healthController, deps }) {
   const api = Router();
   api.use('/health', createHealthRoutes(healthController));
   api.use('/auth', createAuthRouter(config));
-  api.use('/workspaces', createWorkspaceRouter(config));
+  api.use('/workspaces', createWorkspaceRouter(config, deps));
   return api;
 }

@@ -58,6 +58,8 @@ async function main() {
   const app = createApp({
     config,
     logger,
+    aiClient,
+    storage,
     checks: {
       mongodb: () => mongo.health(),
       redis: () => redis.health(),

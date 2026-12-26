@@ -1,8 +1,8 @@
-# RAGBOT_BE — backend (Phase 2 in progress: identity and tenancy)
+# RAGBOT_BE — backend (Phase 2 in progress: identity, knowledge and test chat)
 
 Express 5 · ES Modules · MongoDB (Mongoose) · Redis/BullMQ · AWS SDK v3 (S3) · Zod · Pino · Jest/Supertest. Node ≥ 24.
 
-This is the **control plane / API gateway** for RAGBOT. AI work is delegated to [RAG_AI](https://github.com/rivu851/RAG_AI) (pinned contract: commit `f585ade`). Built: accounts, workspaces, members and roles, assistants, knowledge bases, and the three AI callbacks needed to publish knowledge and check entitlements. **Not built yet:** knowledge sources/ingestion, chat, agents, approvals, widgets or billing.
+This is the **control plane / API gateway** for RAGBOT. AI work is delegated to [RAG_AI](https://github.com/rivu851/RAG_AI) (pinned contract: commit `f585ade`). Built: accounts, workspaces, members and roles, assistants, knowledge bases, knowledge sources (text, web pages, file uploads), chat for signed-in members, and four of the AI callbacks. **Not built yet:** the public website widget, unanswered-question review, agents, approvals or billing.
 
 ## Quick start
 
@@ -39,13 +39,18 @@ Live tests (`tests/integration/live`) are skipped unless `RUN_LIVE_TESTS=1` and 
 * Health: `GET /health`, `/health/live`, `/health/ready`, `/api/v1/health`.
 * Accounts: `POST /api/v1/auth/register|login|refresh|logout`, `GET /api/v1/auth/me`. The access token is returned in the body (`Authorization: Bearer`); the refresh token is an httpOnly, `SameSite=Strict` cookie that rotates on every use.
 * Workspaces: `GET|POST /api/v1/workspaces`, `GET|PATCH /api/v1/workspaces/{workspaceId}`, and under it `members`, `assistants`, `knowledge-bases`. The workspace in the path is checked against the caller's membership; someone else's answers 404.
-* AI callbacks under `/internal/ai/*`: `entitlements`, `active-version` and `knowledge-published` work; the rest answer **501** after authentication.
+* Under `/api/v1/workspaces/{workspaceId}/assistants/{assistantId}`:
+  * `sources`: add `raw_text`, `website_url`, `website_crawl`, `sitemap` or `file`. A file returns an `upload` link; `PUT` the bytes to it, then call `sources/{id}/sync`. `sync` also retries and re-indexes. Status: `PENDING_UPLOAD → QUEUED → PROCESSING → READY | FAILED`.
+  * `conversations/messages` (JSON) and `conversations/messages/stream` (SSE: `meta`, `token`*, `final` or `error`), plus the conversation and message lists.
+* AI callbacks under `/internal/ai/*`: `entitlements`, `active-version`, `knowledge-published` and `jobs/{jobId}/status` work; the rest answer **501** after authentication.
 
 Full list: Swagger UI at `/api/docs` and `/api/openapi.json` (development only by default), or `docs/openapi.json`.
 
 ## Environment
 
 See `.env.example` (all variables documented). Production requires: `MONGODB_URI`, `REDIS_URL`, `JWT_ACCESS_SECRET`, `JWT_REFRESH_SECRET`, `INTERNAL_SERVICE_TOKEN` (≥32 chars, distinct secrets), `AI_SERVICE_BASE_URL`, `FRONTEND_URL`, `CORS_ORIGINS`, `S3_*`. `TRUST_PROXY=true` is rejected.
+
+**Browser uploads** go straight to the bucket, so its CORS rules must allow `PUT` with `Content-Type` from the frontend origin.
 
 ## Docker
 

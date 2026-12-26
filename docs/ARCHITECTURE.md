@@ -24,4 +24,4 @@ Browser (Next.js) ──HTTPS /api/v1──▶ Backend (Express) ──/internal
 
 ## Known limitations
 
-In-memory rate-limit store (per replica); no email verification or password reset; no billing (the agent entitlement is granted by an operator); models other than users, workspaces, memberships, assistants and knowledge bases are scaffolds; seven internal callbacks still answer 501; secrets provider and billing are placeholders; Docker artifacts unverified; no live-service verification.
+In-memory rate-limit store (per replica); no email verification or password reset; no billing (the agent entitlement is granted by an operator); models other than users, workspaces, memberships, assistants, knowledge bases, knowledge sources, conversations and messages are scaffolds; chat on an `AGENTIC_RAG` assistant answers from knowledge only (no agent runs yet); six internal callbacks still answer 501; secrets provider and billing are placeholders; Docker artifacts unverified; no live-service verification.

@@ -10,6 +10,8 @@ export function createS3Client(config) {
     forcePathStyle: Boolean(s.endpoint),
     credentials: { accessKeyId: s.accessKey, secretAccessKey: s.secretKey },
     maxAttempts: 3,
+    // Otherwise the SDK signs the checksum of an EMPTY body into presigned upload URLs and S3 rejects the real file.
+    requestChecksumCalculation: 'WHEN_REQUIRED',
     requestHandler: { requestTimeout: 15000, connectionTimeout: 5000 },
   });
 }

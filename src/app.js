@@ -14,12 +14,15 @@ import { createApiRouter } from './routes/index.js';
 import { createHealthRoutes } from './routes/health.routes.js';
 import { createInternalRoutes } from './routes/internal.routes.js';
 import { mountSwagger } from './config/swagger.js';
+import { createAiService } from './services/ai.service.js';
+import { createStorage } from './integrations/storage/storage.client.js';
 
 /**
  * Builds the Express app WITHOUT opening a port or connecting to anything (so Supertest can drive it).
- * deps: { config, logger, checks: { mongodb, redis, ai, storage } }  — each check is `async () => ({status})` or absent.
+ * deps: { config, logger, checks: { mongodb, redis, ai, storage }, aiClient, storage }  — each check is
+ * `async () => ({status})` or absent; without aiClient/storage the routes that need them answer 503.
  */
-export function createApp({ config, logger, checks = {} }) {
+export function createApp({ config, logger, checks = {}, aiClient = null, storage }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy); // false | hop count | named range | CIDR list — never unconditional `true`
@@ -96,7 +99,18 @@ export function createApp({ config, logger, checks = {} }) {
 
   // 6. internal AI callbacks (exact AI-contract paths, token-authenticated) and the public versioned API
   app.use(createInternalRoutes(config));
-  app.use('/api/v1', createApiRouter({ config, healthController }));
+  app.use(
+    '/api/v1',
+    createApiRouter({
+      config,
+      healthController,
+      deps: {
+        ai: createAiService({ aiClient }),
+        storage: storage ?? createStorage({ s3: null, bucket: null }),
+        logger,
+      },
+    }),
+  );
 
   mountSwagger(app, config);
 

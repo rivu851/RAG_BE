@@ -8,8 +8,10 @@ import { workspaceSchemas } from '../validators/workspace.validator.js';
 import { PERMISSIONS } from '../constants/permissions.js';
 import { assistantRouter } from './assistant.routes.js';
 import { knowledgeRouter } from './knowledge.routes.js';
+import { createKnowledgeSourceRouter } from './knowledgeSource.routes.js';
+import { createConversationRouter } from './conversation.routes.js';
 
-export function createWorkspaceRouter(config) {
+export function createWorkspaceRouter(config, deps) {
   const router = Router();
   router.use(authenticate(config));
   router.post('/', validate({ body: workspaceSchemas.create }), workspaceController.create);
@@ -34,6 +36,8 @@ export function createWorkspaceRouter(config) {
     workspaceController.updateMember,
   );
   scoped.delete('/members/:userId', manage, workspaceController.removeMember);
+  scoped.use('/assistants/:assistantId/sources', createKnowledgeSourceRouter(deps));
+  scoped.use('/assistants/:assistantId/conversations', createConversationRouter(deps));
   scoped.use('/assistants', assistantRouter);
   scoped.use('/knowledge-bases', knowledgeRouter);
 

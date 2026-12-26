@@ -27,7 +27,7 @@ Mounted at the **exact AI paths (no `/api/v1`)**, behind `X-Internal-Service-Tok
 | POST | `/internal/ai/agent-runs/{runId}/status` | 501 |
 | POST | `/internal/ai/knowledge-gaps` | 501 |
 | POST | `/internal/ai/knowledge-published` | implemented |
-| POST | `/internal/ai/jobs/{jobId}/status` (token only) | 501 |
+| POST | `/internal/ai/jobs/{jobId}/status` (token only) | implemented |
 
 Returning **501 (not a fake success)** is deliberate: the AI treats entitlements and approvals as authoritative and fails closed, so a placeholder "enabled" would be a security hole. Token authentication proves only that the caller is the AI service; every handler must also verify that the workspace/assistant/KB exist and belong together (`services/aiCallback.service.js`). Callbacks are at-most-once and best-effort on the AI side, so handlers must be idempotent.
 
@@ -38,6 +38,8 @@ They answer with plain JSON, not the public API envelope, because the AI reads t
 * `entitlements` → `{serviceMode, enabled}`. `AGENTIC_RAG` only when the workspace is granted it **and** the assistant is in that mode; `enabled` is false for a disabled assistant or suspended workspace.
 * `active-version` → `{activeVersion}` from `knowledge_bases.activeVersion`.
 * `knowledge-published` → raises `activeVersion` to the published version (never lowers it). Publication is therefore automatic. The AI sends this once without retrying, so a lost event leaves the previous version live until the next publish.
+
+* `jobs/{jobId}/status` → finishes the knowledge source that was given this job id. The AI calls it once, best-effort, so unfinished sources are also polled when they are read.
 
 Assistants of one workspace may share a knowledge base: the AI scopes knowledge by workspace and knowledge base, so publishing is visible to all of them.
 

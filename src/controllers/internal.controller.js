@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import { aiCallbackService } from '../services/aiCallback.service.js';
+import { recordJobStatus } from '../services/knowledgeSource.service.js';
+import { INGESTION_JOB_STATUS } from '../constants/statuses.js';
 import { asyncHandler } from '../utils/asyncHandler.js';
 import { ApiError } from '../utils/ApiError.js';
 
@@ -18,6 +20,11 @@ const publishedEvent = z.object({
   knowledgeVersion: z.number().int().min(0).nullish(),
 });
 
+const jobReport = z.object({
+  status: z.enum(Object.values(INGESTION_JOB_STATUS)),
+  detail: z.string().nullish(),
+});
+
 const reply = (fn) => asyncHandler(async (req, res) => res.json(await fn(req)));
 
 export const internalController = Object.freeze({
@@ -34,5 +41,8 @@ export const internalController = Object.freeze({
   escalation: notImplemented('escalation'),
   runStatus: notImplemented('runStatus'),
   knowledgeGap: notImplemented('knowledgeGap'),
-  jobStatus: notImplemented('jobStatus'),
+  jobStatus: reply((req) => {
+    const { status, detail } = jobReport.parse(req.body ?? {});
+    return recordJobStatus(req.params.jobId, status, detail);
+  }),
 });

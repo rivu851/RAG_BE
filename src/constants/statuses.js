@@ -23,3 +23,7 @@ export const APPROVAL_STATUS = same('PENDING', 'APPROVED', 'DENIED', 'EXPIRED', 
 export const AGENT_RUN_STATUS = same('RUNNING', 'APPROVAL_REQUIRED', 'COMPLETED', 'FAILED', 'CANCELLED'); // AI RunStatus
 export const TOOL_ADAPTER_TYPE = freeze({ RAG: 'rag', CRM: 'crm', EMAIL: 'email', REST_API: 'rest_api' });
 export const SUBSCRIPTION_STATUS = same('TRIALING', 'ACTIVE', 'PAST_DUE', 'CANCELED'); // backend-defined scaffold
+
+// Backend view of a knowledge source (KnowledgeSource.status).
+export const SOURCE_STATE = same('PENDING_UPLOAD', 'QUEUED', 'PROCESSING', 'READY', 'FAILED', 'DELETING');
+export const SOURCE_STATE_VALUES = Object.freeze(Object.values(SOURCE_STATE));

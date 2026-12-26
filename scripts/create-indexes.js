@@ -7,10 +7,23 @@ import { Workspace } from '../src/models/Workspace.js';
 import { Membership } from '../src/models/Membership.js';
 import { Assistant } from '../src/models/Assistant.js';
 import { KnowledgeBase } from '../src/models/KnowledgeBase.js';
+import { KnowledgeSource } from '../src/models/KnowledgeSource.js';
+import { Conversation } from '../src/models/Conversation.js';
+import { Message } from '../src/models/Message.js';
 
 const { mongo } = getEnv();
 await mongoose.connect(mongo.uri, { dbName: mongo.dbName });
-for (const model of [User, Workspace, Membership, Assistant, KnowledgeBase]) {
+const models = [
+  User,
+  Workspace,
+  Membership,
+  Assistant,
+  KnowledgeBase,
+  KnowledgeSource,
+  Conversation,
+  Message,
+];
+for (const model of models) {
   await model.createIndexes();
   console.log(`indexes ready: ${model.collection.name}`);
 }
