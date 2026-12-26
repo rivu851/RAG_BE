@@ -11,7 +11,8 @@ export function createAuthRouter(config) {
   const limit = authRateLimiter(config);
   router.post('/register', limit, validate({ body: authSchemas.register }), controller.register);
   router.post('/login', limit, validate({ body: authSchemas.login }), controller.login);
-  router.post('/refresh', limit, controller.refresh);
+  // no credential limit here: it needs a valid signed cookie and runs on every page load (the global limit applies)
+  router.post('/refresh', controller.refresh);
   router.post('/logout', controller.logout);
   router.get('/me', authenticate(config), controller.me);
   return router;
