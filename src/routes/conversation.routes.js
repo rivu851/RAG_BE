@@ -1,7 +1,20 @@
 import { Router } from 'express';
+import { createConversationController } from '../controllers/conversation.controller.js';
+import { createChatService } from '../services/chat.service.js';
+import { validate } from '../middleware/validation.middleware.js';
+import { conversationSchemas } from '../validators/conversation.validator.js';
 
-// PHASE 1 SCAFFOLD — Conversations and messages.
-// This router is intentionally empty and NOT mounted by routes/index.js, so no unfinished endpoint is reachable.
-// Phase 2 will add: authenticate() -> resolveTenant() -> requireRole()/requirePermission() -> validate() -> controller.
-export const conversationRouter = Router();
-export default conversationRouter;
+/**
+ * Mounted under /workspaces/:workspaceId/assistants/:assistantId/conversations: signed-in members trying their
+ * assistant. The public website widget is a later phase.
+ */
+export function createConversationRouter(deps) {
+  const router = Router({ mergeParams: true });
+  const controller = createConversationController(createChatService(deps));
+  const body = validate({ body: conversationSchemas.send });
+  router.get('/', controller.list);
+  router.get('/:id/messages', controller.messages);
+  router.post('/messages', body, controller.send);
+  router.post('/messages/stream', body, controller.stream);
+  return router;
+}

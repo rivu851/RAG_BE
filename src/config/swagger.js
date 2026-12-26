@@ -1,4 +1,11 @@
 import swaggerUi from 'swagger-ui-express';
+import { z } from 'zod';
+import { authSchemas } from '../validators/auth.validator.js';
+import { workspaceSchemas } from '../validators/workspace.validator.js';
+import { assistantSchemas } from '../validators/assistant.validator.js';
+import { knowledgeSchemas } from '../validators/knowledge.validator.js';
+import { knowledgeSourceSchemas } from '../validators/knowledgeSource.validator.js';
+import { conversationSchemas } from '../validators/conversation.validator.js';
 
 const envelope = (dataSchema) => ({
   type: 'object',
@@ -24,16 +31,88 @@ export function buildOpenApiSpec(config) {
     description: desc,
     content: { 'application/json': { schema: { $ref: '#/components/schemas/ErrorResponse' } } },
   });
+  const json = (schema) => ({ content: { 'application/json': { schema } } });
+  // [method, path, summary, request schema, success status]
+  const op = ([method, path, summary, body, status = 200], paths) => {
+    const open = /\/auth\/(register|login|refresh|logout)$/.test(path);
+    const params = [...path.matchAll(/\{(\w+)\}/g)].map(([, name]) => ({
+      name,
+      in: 'path',
+      required: true,
+      schema: { type: 'string' },
+    }));
+    paths[path] ??= {};
+    paths[path][method] = {
+      tags: [path.includes('/auth') ? 'Auth' : 'Workspaces'],
+      summary,
+      ...(params.length ? { parameters: params } : {}),
+      ...(body
+        ? {
+            requestBody: {
+              required: true,
+              ...json(z.toJSONSchema(body, { io: 'input', target: 'openapi-3.0' })),
+            },
+          }
+        : {}),
+      ...(open ? {} : { security: [{ bearerAuth: [] }] }),
+      responses: {
+        [status]: { description: 'OK', ...json(envelope({ type: 'object' })) },
+        ...(open ? {} : { 401: err('Not signed in'), 404: err('Not found, or not yours') }),
+        ...(body ? { 422: err('Validation failed') } : {}),
+      },
+    };
+  };
+  const W = '/api/v1/workspaces/{workspaceId}';
+  const A = `${W}/assistants/{assistantId}`;
+  const business = {};
+  for (const row of [
+    ['post', '/api/v1/auth/register', 'Create an account', authSchemas.register, 201],
+    ['post', '/api/v1/auth/login', 'Sign in', authSchemas.login],
+    ['post', '/api/v1/auth/refresh', 'Rotate the refresh cookie and get a new access token'],
+    ['post', '/api/v1/auth/logout', 'Sign out this session'],
+    ['get', '/api/v1/auth/me', 'The signed-in user'],
+    ['get', '/api/v1/workspaces', 'My workspaces'],
+    ['post', '/api/v1/workspaces', 'Create a workspace', workspaceSchemas.create, 201],
+    ['get', W, 'One workspace'],
+    ['patch', W, 'Rename or set domains (OWNER, ADMIN)', workspaceSchemas.update],
+    ['get', `${W}/members`, 'Members (OWNER, ADMIN)'],
+    ['post', `${W}/members`, 'Add an existing account', workspaceSchemas.addMember, 201],
+    ['patch', `${W}/members/{userId}`, 'Change a role', workspaceSchemas.updateMember],
+    ['delete', `${W}/members/{userId}`, 'Remove a member'],
+    ['get', `${W}/assistants`, 'Assistants'],
+    ['post', `${W}/assistants`, 'Create an assistant', assistantSchemas.create, 201],
+    ['get', `${W}/assistants/{id}`, 'One assistant'],
+    ['patch', `${W}/assistants/{id}`, 'Change or disable an assistant', assistantSchemas.update],
+    ['get', `${W}/knowledge-bases`, 'Knowledge bases'],
+    ['post', `${W}/knowledge-bases`, 'Create a knowledge base', knowledgeSchemas.create, 201],
+    ['get', `${W}/knowledge-bases/{id}`, 'One knowledge base'],
+    ['patch', `${W}/knowledge-bases/{id}`, 'Rename a knowledge base', knowledgeSchemas.update],
+    ['get', `${A}/sources`, 'Knowledge sources'],
+    ['post', `${A}/sources`, 'Add text, a web page or a file', knowledgeSourceSchemas.create, 201],
+    ['get', `${A}/sources/{id}`, 'One source and its processing status'],
+    ['post', `${A}/sources/{id}/sync`, 'Process an uploaded file, retry or re-index', undefined, 202],
+    ['delete', `${A}/sources/{id}`, 'Delete a source and its indexed content'],
+    ['get', `${A}/conversations`, 'Test conversations'],
+    ['get', `${A}/conversations/{id}/messages`, 'Messages of one conversation'],
+    ['post', `${A}/conversations/messages`, 'Ask the assistant', conversationSchemas.send],
+    [
+      'post',
+      `${A}/conversations/messages/stream`,
+      'Ask and stream the answer (SSE)',
+      conversationSchemas.send,
+    ],
+  ])
+    op(row, business);
   return {
     openapi: '3.0.3',
     info: {
       title: `${config.appName} API`,
       version: '0.1.0',
       description:
-        'RAGBOT backend (control plane / API gateway). Phase 1 foundation: only health endpoints are implemented. Public API prefix: /api/v1.',
+        'RAGBOT backend (control plane / API gateway): health, accounts, workspaces, members, assistants, knowledge bases, knowledge sources and test chat. Public API prefix: /api/v1.',
     },
     servers: [{ url: '/' }],
-    tags: [{ name: 'Health' }],
+    tags: [{ name: 'Health' }, { name: 'Auth' }, { name: 'Workspaces' }],
     paths: {
       '/health': {
         get: {
@@ -126,6 +205,7 @@ export function buildOpenApiSpec(config) {
           },
         },
       },
+      ...business,
     },
     components: {
       securitySchemes: {
@@ -133,8 +213,7 @@ export function buildOpenApiSpec(config) {
           type: 'http',
           scheme: 'bearer',
           bearerFormat: 'JWT',
-          description:
-            'Planned (Phase 2): user access tokens. Not implemented yet; no implemented endpoint requires it.',
+          description: 'Access token returned by register, login and refresh.',
         },
       },
       schemas: {
@@ -165,7 +244,7 @@ export function buildOpenApiSpec(config) {
       versioning: 'Public endpoints live under /api/v1. Health is also available at the root.',
       errorStatuses: [400, 401, 403, 404, 409, 422, 429, 500, 501, 502, 503, 504],
       authentication:
-        'Bearer JWT (planned, Phase 2). Internal AI callbacks (/internal/ai/*) use X-Internal-Service-Token and are not part of this public specification.',
+        'Bearer JWT access token; refresh token in an httpOnly cookie. Internal AI callbacks (/internal/ai/*) use X-Internal-Service-Token and are not part of this public specification.',
     },
   };
 }

@@ -1,6 +1,6 @@
 # AI service integration
 
-Pinned contract: **RAG_AI @ `e7af2663bf389d4ea8b91a0ba53e353d63aa8dd3`** — `docs/BACKEND_INTEGRATION.md`, `docs/openapi-internal.json`, `docs/PRODUCTION_READINESS.md`. Re-verify these when the AI repo changes; the backend must not invent endpoints, payloads or headers.
+Pinned contract: **RAG_AI @ `f585ade8b18be551755cd429b3a2bab2a4885c4e`** — `docs/BACKEND_INTEGRATION.md`, `docs/openapi-internal.json`, `docs/PRODUCTION_READINESS.md`. Re-verify these when the AI repo changes; the backend must not invent endpoints, payloads or headers.
 
 ## Backend → AI (`src/integrations/ai/`)
 
@@ -16,20 +16,32 @@ Pinned contract: **RAG_AI @ `e7af2663bf389d4ea8b91a0ba53e353d63aa8dd3`** — `do
 
 Mounted at the **exact AI paths (no `/api/v1`)**, behind `X-Internal-Service-Token` (constant-time compare, no dev bypass; unconfigured ⇒ 503):
 
-| Method | Path | Phase 1 |
+| Method | Path | Status |
 |---|---|---|
-| GET | `/internal/ai/workspaces/{workspaceId}/entitlements` | 501 |
-| GET | `/internal/ai/knowledge-bases/{kbId}/active-version` | 501 |
+| GET | `/internal/ai/workspaces/{workspaceId}/entitlements` | implemented |
+| GET | `/internal/ai/knowledge-bases/{kbId}/active-version` | implemented |
 | POST | `/internal/ai/approvals` | 501 |
 | GET | `/internal/ai/approvals/{approvalId}` | 501 |
 | POST | `/internal/ai/approvals/{approvalId}/revoke` | 501 |
 | POST | `/internal/ai/escalations` | 501 |
 | POST | `/internal/ai/agent-runs/{runId}/status` | 501 |
 | POST | `/internal/ai/knowledge-gaps` | 501 |
-| POST | `/internal/ai/knowledge-published` | 501 |
-| POST | `/internal/ai/jobs/{jobId}/status` (token only) | 501 |
+| POST | `/internal/ai/knowledge-published` | implemented |
+| POST | `/internal/ai/jobs/{jobId}/status` (token only) | implemented |
 
-Returning **501 (not a fake success)** is deliberate: the AI treats entitlements and approvals as authoritative and fails closed, so a placeholder "enabled" would be a security hole. Token authentication proves only that the caller is the AI service; Phase 2 handlers must still verify that the workspace/assistant/KB exist and belong together. Callbacks are at-most-once and best-effort on the AI side, so handlers must be idempotent.
+Returning **501 (not a fake success)** is deliberate: the AI treats entitlements and approvals as authoritative and fails closed, so a placeholder "enabled" would be a security hole. Token authentication proves only that the caller is the AI service; every handler must also verify that the workspace/assistant/KB exist and belong together (`services/aiCallback.service.js`). Callbacks are at-most-once and best-effort on the AI side, so handlers must be idempotent.
+
+### Implemented callbacks
+
+They answer with plain JSON, not the public API envelope, because the AI reads the fields at the top level.
+
+* `entitlements` → `{serviceMode, enabled}`. `AGENTIC_RAG` only when the workspace is granted it **and** the assistant is in that mode; `enabled` is false for a disabled assistant or suspended workspace.
+* `active-version` → `{activeVersion}` from `knowledge_bases.activeVersion`.
+* `knowledge-published` → raises `activeVersion` to the published version (never lowers it). Publication is therefore automatic. The AI sends this once without retrying, so a lost event leaves the previous version live until the next publish.
+
+* `jobs/{jobId}/status` → finishes the knowledge source that was given this job id. The AI calls it once, best-effort, so unfinished sources are also polled when they are read.
+
+Assistants of one workspace may share a knowledge base: the AI scopes knowledge by workspace and knowledge base, so publishing is visible to all of them.
 
 Block `/internal/*` at the ingress so browsers can never reach it.
 
@@ -41,4 +53,4 @@ Block `/internal/*` at the ingress so browsers can never reach it.
 
 ## Verification status
 
-Everything above is verified against **mocked** transports only. No live AI service was contacted from this repository; `npm run check:ai` and `tests/integration/live/` exist for that and are **UNVERIFIED** until run against a real deployment.
+The backend → AI client is verified against **mocked** transports only; `npm run check:ai` and `tests/integration/live/` exist for that and are **UNVERIFIED** until run against a real deployment.

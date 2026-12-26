@@ -1,11 +1,14 @@
 import mongoose from 'mongoose';
-
-// PHASE 1 SCAFFOLD: collection name, ownership and tenant key only. Business fields, validation and indexes are Phase 2.
-// Tenant-owned: every document carries workspaceId; access it only through TenantRepository.
+import { PRODUCT_MODE_VALUES } from '../constants/modes.js';
+// Tenant-owned: access it only through TenantRepository.
 // Backend-owned collection: see docs/DATABASE_OWNERSHIP.md.
 const schema = new mongoose.Schema(
   {
     workspaceId: { type: mongoose.Schema.Types.ObjectId, required: true, index: true },
+    name: { type: String, required: true, trim: true },
+    mode: { type: String, enum: PRODUCT_MODE_VALUES, required: true },
+    knowledgeBaseId: { type: mongoose.Schema.Types.ObjectId, required: true },
+    status: { type: String, enum: ['ACTIVE', 'DISABLED'], default: 'ACTIVE' },
   },
   { timestamps: true, strict: true, collection: 'assistants' },
 );
