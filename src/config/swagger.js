@@ -109,6 +109,8 @@ export function buildOpenApiSpec(config) {
       'Ask and stream the answer (SSE)',
       conversationSchemas.send,
     ],
+    ['patch', `${A}/conversations/{id}`, 'Rename your own conversation', conversationSchemas.rename],
+    ['delete', `${A}/conversations/{id}`, 'Delete your own conversation and its messages'],
   ])
     op(row, business);
   return {

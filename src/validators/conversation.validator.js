@@ -7,4 +7,5 @@ export const conversationSchemas = Object.freeze({
     message: z.string().trim().min(1).max(2000),
     conversationId: objectIdSchema.optional(),
   }),
+  rename: z.strictObject({ title: z.string().trim().min(1).max(80) }),
 });

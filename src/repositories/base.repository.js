@@ -229,6 +229,10 @@ export class TenantRepository extends BaseRepository {
   deleteById(id) {
     return this.deleteOne(this.idFilter(id));
   }
+  async deleteMany(filter) {
+    const r = await this.model.deleteMany(this.scope(filter));
+    return r.deletedCount;
+  }
 
   /** The tenant $match is ALWAYS stage 0 and is injected here; cross-collection stages are forbidden. */
   aggregate(pipeline) {

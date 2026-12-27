@@ -35,14 +35,19 @@ export function createChatService({ ai }) {
     return found;
   }
 
+  /** Members may read each other's test conversations, but only the one who started it may change it. */
+  async function findOwnConversation(tenant, assistantId, id) {
+    const found = await findConversation(tenant, assistantId, id);
+    if (String(found.userId) !== String(tenant.userId)) throw ApiError.forbidden();
+    return found;
+  }
+
   async function prepare(tenant, assistantId, { message, conversationId }) {
     const { assistant, aiTenant } = await loadAssistant(tenant, assistantId, { requireActive: true });
     let conversation = null;
     let history = [];
     if (conversationId) {
-      conversation = await findConversation(tenant, assistant._id, conversationId);
-      // members may read each other's test conversations, but only write in their own
-      if (String(conversation.userId) !== String(tenant.userId)) throw ApiError.forbidden();
+      conversation = await findOwnConversation(tenant, assistant._id, conversationId);
       const recent = await new MessageRepository(tenant).find(
         { conversationId: conversation._id },
         { sort: { _id: -1 }, limit: HISTORY_TURNS },
@@ -126,6 +131,28 @@ export function createChatService({ ai }) {
         { sort: { _id: -1 }, limit: 200 },
       );
       return { ...conversationView(conversation), messages: items.reverse().map(messageView) };
+    },
+
+    async rename(tenant, assistantId, id, { title }) {
+      const { assistant } = await loadAssistant(tenant, assistantId);
+      const conversation = await findOwnConversation(tenant, assistant._id, id);
+      // updatedAt stays, so renaming does not move the chat up the list
+      const renamed = await new ConversationRepository(tenant).updateById(
+        conversation._id,
+        { title },
+        { timestamps: false },
+      );
+      if (!renamed) throw ApiError.notFound('Conversation not found');
+      return conversationView(renamed);
+    },
+
+    async remove(tenant, assistantId, id) {
+      const { assistant } = await loadAssistant(tenant, assistantId);
+      const conversation = await findOwnConversation(tenant, assistant._id, id);
+      // messages first: if this stops halfway, the chat is still listed and can be deleted again
+      await new MessageRepository(tenant).deleteMany({ conversationId: conversation._id });
+      await new ConversationRepository(tenant).deleteById(conversation._id);
+      return { id: String(conversation._id) };
     },
   });
 }

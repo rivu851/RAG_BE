@@ -16,5 +16,7 @@ export function createConversationRouter(deps) {
   router.get('/:id/messages', controller.messages);
   router.post('/messages', body, controller.send);
   router.post('/messages/stream', body, controller.stream);
+  router.patch('/:id', validate({ body: conversationSchemas.rename }), controller.rename);
+  router.delete('/:id', controller.remove);
   return router;
 }

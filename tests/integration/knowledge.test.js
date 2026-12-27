@@ -228,6 +228,25 @@ suite('knowledge sources and chat', () => {
     expect(saved.body.data.messages).toHaveLength(2);
   });
 
+  test('a conversation can be renamed and deleted with its messages', async () => {
+    const ask = (message) => api().post(`${a.base}/conversations/messages`).set(a.auth).send({ message });
+    const older = (await ask('First')).body.data.conversationId;
+    const newer = (await ask('Second')).body.data.conversationId;
+    const url = `${a.base}/conversations/${older}`;
+
+    expect((await api().patch(url).set(a.auth).send({ title: '  ' })).status).toBe(422);
+    const renamed = await api().patch(url).set(a.auth).send({ title: ' Returns ' });
+    expect(renamed.body.data.title).toBe('Returns');
+    const list = await api().get(`${a.base}/conversations`).set(a.auth);
+    // renaming does not move it above the newer chat
+    expect(list.body.data.items.map((c) => c.id).slice(0, 2)).toEqual([newer, older]);
+
+    expect((await api().delete(url).set(a.auth)).status).toBe(200);
+    expect((await api().get(`${url}/messages`).set(a.auth)).status).toBe(404);
+    expect(await mongoose.models.Message.countDocuments({ conversationId: older })).toBe(0);
+    expect(await mongoose.models.Message.countDocuments({ conversationId: newer })).toBe(2);
+  });
+
   test("another workspace's assistant, sources and conversations are out of reach", async () => {
     const source = (await addText(a)).body.data.id;
     const chat = await api().post(`${a.base}/conversations/messages`).set(a.auth).send({ message: 'Hi' });
@@ -243,6 +262,8 @@ suite('knowledge sources and chat', () => {
       await api().post(`${mine}/conversations/messages`).set(b.auth).send({ message: 'Hi' }),
       await api().get(`${b.base}/conversations/${conversationId}/messages`).set(b.auth),
       await api().post(`${b.base}/conversations/messages`).set(b.auth).send({ message: 'x', conversationId }),
+      await api().patch(`${b.base}/conversations/${conversationId}`).set(b.auth).send({ title: 'x' }),
+      await api().delete(`${b.base}/conversations/${conversationId}`).set(b.auth),
     ])
       expect(res.status).toBe(404);
     expect(ai.calls).toHaveLength(0);

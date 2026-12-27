@@ -41,7 +41,7 @@ Live tests (`tests/integration/live`) are skipped unless `RUN_LIVE_TESTS=1` and 
 * Workspaces: `GET|POST /api/v1/workspaces`, `GET|PATCH /api/v1/workspaces/{workspaceId}`, and under it `members`, `assistants`, `knowledge-bases`. The workspace in the path is checked against the caller's membership; someone else's answers 404.
 * Under `/api/v1/workspaces/{workspaceId}/assistants/{assistantId}`:
   * `sources`: add `raw_text`, `website_url`, `website_crawl`, `sitemap` or `file`. A file returns an `upload` link; `PUT` the bytes to it, then call `sources/{id}/sync`. `sync` also retries and re-indexes. Status: `PENDING_UPLOAD → QUEUED → PROCESSING → READY | FAILED`.
-  * `conversations/messages` (JSON) and `conversations/messages/stream` (SSE: `meta`, `token`*, `final` or `error`), plus the conversation and message lists.
+  * `conversations/messages` (JSON) and `conversations/messages/stream` (SSE: `meta`, `token`*, `final` or `error`), plus the conversation and message lists, and renaming or deleting your own conversation.
   * `unanswered`: questions the assistant could not answer (`?status=OPEN|RESOLVED|DISMISSED`); `PATCH unanswered/{id}` with `{"status"}` needs the content permission. Counts are as of the AI's last report (1st, 10th, 50th, 250th time).
 * AI callbacks under `/internal/ai/*`: `entitlements`, `active-version`, `knowledge-published` and `jobs/{jobId}/status` work; the rest answer **501** after authentication.
 

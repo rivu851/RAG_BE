@@ -37,4 +37,13 @@ export const createConversationController = (service) =>
     messages: asyncHandler(async (req, res) =>
       ApiResponse.ok(res, await service.messages(getTenant(req), req.params.assistantId, req.params.id)),
     ),
+    rename: asyncHandler(async (req, res) =>
+      ApiResponse.ok(
+        res,
+        await service.rename(getTenant(req), req.params.assistantId, req.params.id, req.validated.body),
+      ),
+    ),
+    remove: asyncHandler(async (req, res) =>
+      ApiResponse.ok(res, await service.remove(getTenant(req), req.params.assistantId, req.params.id)),
+    ),
   });
