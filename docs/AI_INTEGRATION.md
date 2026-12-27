@@ -25,7 +25,7 @@ Mounted at the **exact AI paths (no `/api/v1`)**, behind `X-Internal-Service-Tok
 | POST | `/internal/ai/approvals/{approvalId}/revoke` | 501 |
 | POST | `/internal/ai/escalations` | 501 |
 | POST | `/internal/ai/agent-runs/{runId}/status` | 501 |
-| POST | `/internal/ai/knowledge-gaps` | 501 |
+| POST | `/internal/ai/knowledge-gaps` | implemented |
 | POST | `/internal/ai/knowledge-published` | implemented |
 | POST | `/internal/ai/jobs/{jobId}/status` (token only) | implemented |
 

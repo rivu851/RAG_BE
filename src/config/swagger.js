@@ -6,6 +6,7 @@ import { assistantSchemas } from '../validators/assistant.validator.js';
 import { knowledgeSchemas } from '../validators/knowledge.validator.js';
 import { knowledgeSourceSchemas } from '../validators/knowledgeSource.validator.js';
 import { conversationSchemas } from '../validators/conversation.validator.js';
+import { unansweredSchemas } from '../validators/unanswered.validator.js';
 
 const envelope = (dataSchema) => ({
   type: 'object',
@@ -92,6 +93,13 @@ export function buildOpenApiSpec(config) {
     ['get', `${A}/sources/{id}`, 'One source and its processing status'],
     ['post', `${A}/sources/{id}/sync`, 'Process an uploaded file, retry or re-index', undefined, 202],
     ['delete', `${A}/sources/{id}`, 'Delete a source and its indexed content'],
+    ['get', `${A}/unanswered`, 'Questions the assistant could not answer (?status=OPEN|RESOLVED|DISMISSED)'],
+    [
+      'patch',
+      `${A}/unanswered/{id}`,
+      'Mark a question resolved, dismissed or open',
+      unansweredSchemas.update,
+    ],
     ['get', `${A}/conversations`, 'Test conversations'],
     ['get', `${A}/conversations/{id}/messages`, 'Messages of one conversation'],
     ['post', `${A}/conversations/messages`, 'Ask the assistant', conversationSchemas.send],
@@ -109,7 +117,7 @@ export function buildOpenApiSpec(config) {
       title: `${config.appName} API`,
       version: '0.1.0',
       description:
-        'RAGBOT backend (control plane / API gateway): health, accounts, workspaces, members, assistants, knowledge bases, knowledge sources and test chat. Public API prefix: /api/v1.',
+        'RAGBOT backend (control plane / API gateway): health, accounts, workspaces, members, assistants, knowledge bases, knowledge sources, test chat and unanswered questions. Public API prefix: /api/v1.',
     },
     servers: [{ url: '/' }],
     tags: [{ name: 'Health' }, { name: 'Auth' }, { name: 'Workspaces' }],

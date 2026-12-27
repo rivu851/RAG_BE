@@ -25,6 +25,12 @@ const jobReport = z.object({
   detail: z.string().nullish(),
 });
 
+const gapReport = z.object({
+  gapId: z.string().regex(/^[a-fA-F0-9]{24}$/),
+  question: z.string().trim().min(1).max(500),
+  occurrences: z.number().int().min(1),
+});
+
 const reply = (fn) => asyncHandler(async (req, res) => res.json(await fn(req)));
 
 export const internalController = Object.freeze({
@@ -40,7 +46,9 @@ export const internalController = Object.freeze({
   approvalRevoke: notImplemented('approvalRevoke'),
   escalation: notImplemented('escalation'),
   runStatus: notImplemented('runStatus'),
-  knowledgeGap: notImplemented('knowledgeGap'),
+  knowledgeGap: reply((req) =>
+    aiCallbackService.knowledgeGap(req.internalTenantClaim, gapReport.parse(req.body ?? {})),
+  ),
   jobStatus: reply((req) => {
     const { status, detail } = jobReport.parse(req.body ?? {});
     return recordJobStatus(req.params.jobId, status, detail);

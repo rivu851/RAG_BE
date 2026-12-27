@@ -1,7 +1,10 @@
 import { Workspace } from '../models/Workspace.js';
 import { Assistant } from '../models/Assistant.js';
 import { KnowledgeBase } from '../models/KnowledgeBase.js';
+import { UnansweredQuestion } from '../models/UnansweredQuestion.js';
 import { PRODUCT_MODES } from '../constants/modes.js';
+import { QUESTION_STATUS } from '../constants/statuses.js';
+import { questionKey } from '../utils/questionKey.js';
 import { ApiError } from '../utils/ApiError.js';
 
 /**
@@ -48,6 +51,32 @@ export const aiCallbackService = Object.freeze({
         { _id: claim.knowledgeBaseId, workspaceId: claim.workspaceId },
         { $max: { activeVersion: knowledgeVersion } },
       );
+    return { ok: true };
+  },
+
+  /**
+   * Idempotent on gapId. The AI reports a gap while it is failing to answer it, so a resolved question opens again; a
+   * dismissed one stays dismissed.
+   */
+  async knowledgeGap(claim, { gapId, question, occurrences }) {
+    await verifyClaim(claim);
+    const filter = { workspaceId: claim.workspaceId, assistantId: claim.assistantId, gapId };
+    const update = {
+      $setOnInsert: {
+        knowledgeBaseId: claim.knowledgeBaseId,
+        question,
+        questionKey: questionKey(question),
+        status: QUESTION_STATUS.OPEN,
+      },
+      $max: { occurrences, lastSeenAt: new Date() },
+    };
+    const save = () => UnansweredQuestion.updateOne(filter, update, { upsert: true });
+    // two reports of a new gap can race to insert it; the loser then updates the winner's document
+    await save().catch((err) => (err.code === 11000 ? save() : Promise.reject(err)));
+    await UnansweredQuestion.updateOne(
+      { ...filter, status: QUESTION_STATUS.RESOLVED },
+      { $set: { status: QUESTION_STATUS.OPEN } },
+    );
     return { ok: true };
   },
 });

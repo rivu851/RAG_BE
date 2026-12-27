@@ -17,7 +17,7 @@ Source of truth: **RAG_AI @ `e7af2663bf389d4ea8b91a0ba53e353d63aa8dd3`** (`docs/
 | `deployments` | `workspaceId` | One `ACTIVE` per assistant; previous becomes `SUPERSEDED`. |
 | `widgets` | `workspaceId` | |
 | `conversations`, `messages` | `workspaceId` | |
-| `unanswered_questions` | `workspaceId` | Backend review queue fed by AI `knowledge-gaps` callbacks. **Not** the AI's `knowledge_gaps`. |
+| `unanswered_questions` | `workspaceId` | Backend review list fed by AI `knowledge-gaps` callbacks, one document per `gapId`. **Not** the AI's `knowledge_gaps`. |
 | `approved_qa` | `workspaceId` | Human-approved answers, indexed through the AI. |
 | `action_approvals` | `workspaceId` | Authoritative approval records the AI re-fetches before executing a side effect. |
 | `subscriptions`, `usage_records` | `workspaceId` | Entitlements (`GET /internal/ai/workspaces/{ws}/entitlements`). |
@@ -33,4 +33,4 @@ The backend reads AI state **only through the AI HTTP API** (e.g. `GET /internal
 
 * Tenant-owned collections are accessed only through `TenantRepository`, built from a branded `TenantContext` created by server-side code (Phase 2: from the authenticated membership).
 * Filters can never override `workspaceId`; supplied `workspaceId` keys are rejected; updates cannot change `workspaceId`/`_id`; aggregations get the tenant `$match` as stage 0 and may not use `$lookup`/`$unionWith`/`$out`/`$merge`/`$function`.
-* **Status:** `users`, `workspaces`, `memberships`, `assistants`, `knowledge_bases`, `knowledge_sources`, `conversations` and `messages` have full schemas and indexes (`npm run db:indexes` in production); the other models are still scaffolds (collection name + `workspaceId`).
+* **Status:** `users`, `workspaces`, `memberships`, `assistants`, `knowledge_bases`, `knowledge_sources`, `conversations`, `messages` and `unanswered_questions` have full schemas and indexes (`npm run db:indexes` in production); the other models are still scaffolds (collection name + `workspaceId`).

@@ -276,7 +276,7 @@ describe('internal AI callbacks', () => {
   });
 
   // covered in phase2.test.js and knowledge.test.js
-  const IMPLEMENTED = ['entitlements', 'activeVersion', 'knowledgePublished', 'jobStatus'];
+  const IMPLEMENTED = ['entitlements', 'activeVersion', 'knowledgePublished', 'knowledgeGap', 'jobStatus'];
   const pending = CALLBACKS.filter((c) => !IMPLEMENTED.includes(c.key));
   test.each(pending)('$method $path with valid credentials is 501 (no fake success)', async (cb) => {
     const headers = { ...TOKEN, ...(cb.tenantHeaders ? TENANT : {}) };

@@ -1,5 +1,6 @@
 import { ConversationRepository, MessageRepository } from '../repositories/conversation.repository.js';
 import { loadAssistant } from './assistantContext.js';
+import { reopenIfResolved } from './unanswered.service.js';
 import { isValidObjectId } from '../utils/ids.js';
 import { ApiError } from '../utils/ApiError.js';
 import { AiContractError } from '../integrations/ai/ai.errors.js';
@@ -74,6 +75,7 @@ export function createChatService({ ai }) {
       knowledgeVersion: result.knowledgeVersion,
     });
     if (conversation) await conversations.updateById(id, { updatedAt: new Date() });
+    if (result.status === 'insufficient_evidence') await reopenIfResolved(tenant, assistant._id, message);
     return { conversationId: String(id), messageId: String(reply._id) };
   }
 
