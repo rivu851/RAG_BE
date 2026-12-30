@@ -11,6 +11,7 @@ import { KnowledgeSource } from '../src/models/KnowledgeSource.js';
 import { Conversation } from '../src/models/Conversation.js';
 import { Message } from '../src/models/Message.js';
 import { UnansweredQuestion } from '../src/models/UnansweredQuestion.js';
+import { Widget } from '../src/models/Widget.js';
 
 const { mongo } = getEnv();
 await mongoose.connect(mongo.uri, { dbName: mongo.dbName });
@@ -24,6 +25,7 @@ const models = [
   Conversation,
   Message,
   UnansweredQuestion,
+  Widget,
 ];
 for (const model of models) {
   await model.createIndexes();

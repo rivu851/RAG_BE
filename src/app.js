@@ -22,7 +22,7 @@ import { createStorage } from './integrations/storage/storage.client.js';
  * deps: { config, logger, checks: { mongodb, redis, ai, storage }, aiClient, storage }  — each check is
  * `async () => ({status})` or absent; without aiClient/storage the routes that need them answer 503.
  */
-export function createApp({ config, logger, checks = {}, aiClient = null, storage }) {
+export function createApp({ config, logger, checks = {}, aiClient = null, storage, widgetLimits }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('trust proxy', config.trustProxy); // false | hop count | named range | CIDR list — never unconditional `true`
@@ -108,6 +108,7 @@ export function createApp({ config, logger, checks = {}, aiClient = null, storag
         ai: createAiService({ aiClient }),
         storage: storage ?? createStorage({ s3: null, bucket: null }),
         logger,
+        widgetLimits, // undefined => the defaults in widget.routes.js
       },
     }),
   );

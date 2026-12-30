@@ -11,6 +11,7 @@ import { knowledgeRouter } from './knowledge.routes.js';
 import { createKnowledgeSourceRouter } from './knowledgeSource.routes.js';
 import { createConversationRouter } from './conversation.routes.js';
 import { unansweredRouter } from './unanswered.routes.js';
+import { createWidgetSettingsRouter } from './widget.routes.js';
 
 export function createWorkspaceRouter(config, deps) {
   const router = Router();
@@ -40,6 +41,7 @@ export function createWorkspaceRouter(config, deps) {
   scoped.use('/assistants/:assistantId/sources', createKnowledgeSourceRouter(deps));
   scoped.use('/assistants/:assistantId/conversations', createConversationRouter(deps));
   scoped.use('/assistants/:assistantId/unanswered', unansweredRouter);
+  scoped.use('/assistants/:assistantId/widget', createWidgetSettingsRouter(deps));
   scoped.use('/assistants', assistantRouter);
   scoped.use('/knowledge-bases', knowledgeRouter);
 

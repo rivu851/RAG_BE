@@ -6,7 +6,10 @@ const schema = new mongoose.Schema(
   {
     workspaceId: { type: ObjectId, required: true },
     assistantId: { type: ObjectId, required: true },
-    userId: { type: ObjectId, required: true },
+    // a member's test chat has userId; a website visitor's has visitorId
+    userId: ObjectId,
+    visitorId: String,
+    channel: { type: String, enum: ['test', 'widget'], default: 'test' },
     title: { type: String, required: true },
   },
   { timestamps: true, strict: true, collection: 'conversations' },

@@ -42,6 +42,7 @@ Live tests (`tests/integration/live`) are skipped unless `RUN_LIVE_TESTS=1` and 
 * Under `/api/v1/workspaces/{workspaceId}/assistants/{assistantId}`:
   * `sources`: add `raw_text`, `website_url`, `website_crawl`, `sitemap` or `file`. A file returns an `upload` link; `PUT` the bytes to it, then call `sources/{id}/sync`. `sync` also retries and re-indexes. Status: `PENDING_UPLOAD → QUEUED → PROCESSING → READY | FAILED`.
   * `conversations/messages` (JSON) and `conversations/messages/stream` (SSE: `meta`, `token`*, `final` or `error`), plus the conversation and message lists, and renaming or deleting your own conversation.
+  * Website widget: `GET`/`PUT .../assistants/:assistantId/widget` for members; visitors use `GET /widget/:key` and `POST /widget/:key/messages` (SSE, no sign-in). Capped at 20 questions per visitor in 5 minutes and 500 per widget a day. Visitors all share one address unless `TRUST_PROXY` matches the proxies in front.
   * `unanswered`: questions the assistant could not answer (`?status=OPEN|RESOLVED|DISMISSED`); `PATCH unanswered/{id}` with `{"status"}` needs the content permission. Counts are as of the AI's last report (1st, 10th, 50th, 250th time).
 * AI callbacks under `/internal/ai/*`: `entitlements`, `active-version`, `knowledge-published` and `jobs/{jobId}/status` work; the rest answer **501** after authentication.
 

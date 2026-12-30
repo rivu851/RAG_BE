@@ -6,6 +6,7 @@ import { assistantSchemas } from '../validators/assistant.validator.js';
 import { knowledgeSchemas } from '../validators/knowledge.validator.js';
 import { knowledgeSourceSchemas } from '../validators/knowledgeSource.validator.js';
 import { conversationSchemas } from '../validators/conversation.validator.js';
+import { widgetSchemas } from '../validators/widget.validator.js';
 import { unansweredSchemas } from '../validators/unanswered.validator.js';
 
 const envelope = (dataSchema) => ({
@@ -111,6 +112,8 @@ export function buildOpenApiSpec(config) {
     ],
     ['patch', `${A}/conversations/{id}`, 'Rename your own conversation', conversationSchemas.rename],
     ['delete', `${A}/conversations/{id}`, 'Delete your own conversation and its messages'],
+    ['get', `${A}/widget`, 'Website widget settings'],
+    ['put', `${A}/widget`, 'Publish or change the website widget', widgetSchemas.save],
   ])
     op(row, business);
   return {

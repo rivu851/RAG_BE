@@ -26,11 +26,24 @@ const conversationView = (c) => ({
 
 /** What the dashboard gets from an AI answer (latency, token and model details stay on the server). */
 const answerView = ({ answer, status, citations, confidence }) => ({ answer, status, citations, confidence });
+const visitorView = ({ answer, status, citations }) => ({
+  answer,
+  status,
+  citations: (citations ?? []).map(({ index, title, sourceUrl }) => ({ index, title, sourceUrl })),
+});
 
 export function createChatService({ ai }) {
   async function findConversation(tenant, assistantId, id) {
     const found = isValidObjectId(id) ? await new ConversationRepository(tenant).findById(id) : null;
     if (!found || String(found.assistantId) !== String(assistantId))
+      throw ApiError.notFound('Conversation not found');
+    return found;
+  }
+
+  /** A visitor continues only the website conversation their own browser started. */
+  async function findVisitorConversation(tenant, assistantId, id, visitorId) {
+    const found = await findConversation(tenant, assistantId, id);
+    if (found.channel !== 'widget' || found.visitorId !== visitorId)
       throw ApiError.notFound('Conversation not found');
     return found;
   }
@@ -42,30 +55,32 @@ export function createChatService({ ai }) {
     return found;
   }
 
-  async function prepare(tenant, assistantId, { message, conversationId }) {
+  async function prepare(tenant, assistantId, { message, conversationId, visitorId }) {
     const { assistant, aiTenant } = await loadAssistant(tenant, assistantId, { requireActive: true });
     let conversation = null;
     let history = [];
     if (conversationId) {
-      conversation = await findOwnConversation(tenant, assistant._id, conversationId);
+      conversation = visitorId
+        ? await findVisitorConversation(tenant, assistant._id, conversationId, visitorId)
+        : await findOwnConversation(tenant, assistant._id, conversationId);
       const recent = await new MessageRepository(tenant).find(
         { conversationId: conversation._id },
         { sort: { _id: -1 }, limit: HISTORY_TURNS },
       );
       history = recent.reverse().map((m) => ({ role: m.role, content: m.content.slice(0, HISTORY_CHARS) }));
     }
-    return { assistant, aiTenant, conversation, message, body: { question: message, history } };
+    return { assistant, aiTenant, conversation, message, visitorId, body: { question: message, history } };
   }
 
   /** Both turns are saved only once there is an answer, so a failed request leaves no half conversation. */
-  async function save(tenant, { assistant, conversation, message }, result) {
+  async function save(tenant, { assistant, conversation, message, visitorId }, result) {
     const conversations = new ConversationRepository(tenant);
     const id =
       conversation?._id ??
       (
         await conversations.create({
           assistantId: assistant._id,
-          userId: tenant.userId,
+          ...(visitorId ? { visitorId, channel: 'widget' } : { userId: tenant.userId }),
           title: message.slice(0, 80),
         })
       )._id;
@@ -84,6 +99,24 @@ export function createChatService({ ai }) {
     return { conversationId: String(id), messageId: String(reply._id) };
   }
 
+  /** Asks the AI, then relays its stream; `shape` decides what of the final answer leaves the server. */
+  async function streamTurn(tenant, turn, { requestId, signal }, shape) {
+    const { events } = await ai
+      .client()
+      .stream('ragQueryStream', { tenant: turn.aiTenant, body: turn.body, requestId, signal });
+    async function* relay() {
+      for await (const ev of events) {
+        if (ev.event !== 'final') {
+          yield ev;
+          continue;
+        }
+        if (typeof ev.data?.answer !== 'string') throw new AiContractError();
+        yield { event: 'final', data: { ...shape(ev.data), ...(await save(tenant, turn, ev.data)) } };
+      }
+    }
+    return relay();
+  }
+
   return Object.freeze({
     async send(tenant, assistantId, input, { requestId, signal } = {}) {
       const turn = await prepare(tenant, assistantId, input);
@@ -96,26 +129,24 @@ export function createChatService({ ai }) {
     /** Resolves once the AI accepted the question; the events relay its stream and save the final answer. */
     async stream(tenant, assistantId, input, { requestId, signal } = {}) {
       const turn = await prepare(tenant, assistantId, input);
-      const { events } = await ai
-        .client()
-        .stream('ragQueryStream', { tenant: turn.aiTenant, body: turn.body, requestId, signal });
-      async function* relay() {
-        for await (const ev of events) {
-          if (ev.event !== 'final') {
-            yield ev;
-            continue;
-          }
-          if (typeof ev.data?.answer !== 'string') throw new AiContractError();
-          yield { event: 'final', data: { ...answerView(ev.data), ...(await save(tenant, turn, ev.data)) } };
-        }
+      return streamTurn(tenant, turn, { requestId, signal }, answerView);
+    },
+
+    /** The same for a website visitor, who is shown where an answer came from but not the stored text. */
+    async streamForVisitor(tenant, assistantId, input, { requestId, signal } = {}) {
+      const turn = await prepare(tenant, assistantId, input);
+      const events = await streamTurn(tenant, turn, { requestId, signal }, visitorView);
+      async function* onlyAnswer() {
+        for await (const ev of events) if (ev.event === 'token' || ev.event === 'final') yield ev;
       }
-      return relay();
+      return onlyAnswer();
     },
 
     async list(tenant, assistantId, page) {
       const { assistant } = await loadAssistant(tenant, assistantId);
       const repo = new ConversationRepository(tenant);
-      const filter = { assistantId: assistant._id };
+      // website visitors' chats are not test chats
+      const filter = { assistantId: assistant._id, channel: { $ne: 'widget' } };
       const [items, total] = await Promise.all([
         repo.find(filter, { ...page, sort: { updatedAt: -1 } }),
         repo.count(filter),
